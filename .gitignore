@@ -29,6 +29,7 @@ dist-ssr/
 
 # Local runtime data
 backend/data/
+backend/qdrant_storage/
 
 # Editor and OS files
 .vscode/*

@@ -20,7 +20,6 @@ function PapersPanel({ refresh }) {
                 <span className="font-mono">index ({papers.length})</span>
                 <span className="text-zinc-700">{open ? "▲" : "▼"}</span>
             </button>
-
             {open && (
                 <div className="max-h-48 overflow-y-auto px-3 pb-2 flex flex-col gap-1">
                     {papers.map((p) => (
@@ -41,7 +40,7 @@ function PapersPanel({ refresh }) {
     )
 }
 
-export default function Sidebar({ history, activeId, onSelect, onNew, onIngest, indexRefresh }) {
+export default function Sidebar({ history, activeId, onSelect, onNew, onIngest, onEval, indexRefresh }) {
     return (
         <aside className="w-56 shrink-0 flex flex-col border-r border-white/5 bg-[#0e0e16]">
             <div className="px-4 py-4 border-b border-white/5">
@@ -85,6 +84,12 @@ export default function Sidebar({ history, activeId, onSelect, onNew, onIngest, 
                     className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-white/8 text-zinc-400 hover:text-white hover:border-indigo-500/30 hover:bg-indigo-500/5 transition-all text-left"
                 >
                     + ingest papers
+                </button>
+                <button
+                    onClick={onEval}
+                    className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-white/8 text-zinc-400 hover:text-white hover:border-indigo-500/30 hover:bg-indigo-500/5 transition-all text-left"
+                >
+                    ∿ eval harness
                 </button>
                 <p className="text-xs text-zinc-700 font-mono">v0.1.0</p>
             </div>

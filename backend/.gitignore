@@ -12,3 +12,4 @@ wheels/
 .env
 # Local runtime data
 data/
+qdrant_storage/
