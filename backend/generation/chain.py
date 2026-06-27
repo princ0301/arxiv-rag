@@ -1,7 +1,5 @@
-import pathlib
 from langchain_core.documents import Document
 from langchain_core.output_parsers import StrOutputParser
-from langchain_core.runnables import RunnablePassthrough
 
 
 def _format_context(documents: list[Document]) -> str:
@@ -23,20 +21,21 @@ def _doc_to_source(doc: Document, score: float = 0.0) -> dict:
         "authors": authors,
         "date": m.get("date", ""),
         "page": m.get("page", 1),
-        "score": round(score, 3),
+        "score": score,
         "chunk": doc.page_content[:300],
     }
 
 
 def build_chain(retriever, reranker, llm, prompt):
-    def retrieve_and_rerank(question: str) -> tuple[list[Document], list[dict]]:
+    chain = prompt | llm | StrOutputParser()
+
+    def retrieve_and_rerank(question: str) -> tuple[str, list[dict]]:
         docs = retriever.invoke(question)
-        reranked = reranker(question, docs)
-        sources = [_doc_to_source(doc) for doc in reranked]
-        context = _format_context(reranked)
+        reranked_docs, scores = reranker(question, docs)
+        sources = [_doc_to_source(doc, score) for doc, score in zip(reranked_docs, scores)]
+        context = _format_context(reranked_docs)
         return context, sources
 
-    chain = prompt | llm | StrOutputParser()
     return chain, retrieve_and_rerank
 
 

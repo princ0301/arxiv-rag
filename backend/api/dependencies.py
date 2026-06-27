@@ -5,12 +5,14 @@ from config.settings import settings
 @lru_cache(maxsize=1)
 def _load_resources():
     from ingestion.embedder import get_embeddings
-    from vectorstore.store import get_vectorstore, get_doc_count
+    from vectorstore.store import get_vectorstore
     from qdrant_client import QdrantClient
     from providers.factory import get_llm
     from generation.prompt import get_rag_prompt
     from generation.chain import build_chain
     from retrieval.hybrid import get_hybrid_retriever
+    from retrieval.reranker import rerank
+    from langchain_core.documents import Document
 
     embeddings = get_embeddings()
     vectorstore = get_vectorstore(embeddings)
@@ -23,7 +25,6 @@ def _load_resources():
         with_vectors=False,
     )[0]
 
-    from langchain_core.documents import Document
     documents = [
         Document(
             page_content=p.payload.get("page_content", ""),
@@ -35,8 +36,6 @@ def _load_resources():
     retriever = get_hybrid_retriever(vectorstore, documents)
     llm = get_llm()
     prompt = get_rag_prompt()
-
-    from retrieval.reranker import rerank
     chain, retrieve_fn = build_chain(retriever, rerank, llm, prompt)
 
     return chain, retrieve_fn
