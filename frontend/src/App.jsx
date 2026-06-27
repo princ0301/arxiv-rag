@@ -11,9 +11,11 @@ export default function App() {
     const { messages, sources, history, isLoading, status, setStatus, sendMessage, newChat } = useChat()
     const [activeId, setActiveId] = useState(null)
     const [showIngest, setShowIngest] = useState(false)
+    const [indexRefresh, setIndexRefresh] = useState(0)
 
     function handleIngestComplete(docCount) {
         setStatus((prev) => ({ ...prev, doc_count: docCount }))
+        setIndexRefresh((v) => v + 1)
     }
 
     return (
@@ -24,6 +26,7 @@ export default function App() {
                 onSelect={setActiveId}
                 onNew={newChat}
                 onIngest={() => setShowIngest(true)}
+                indexRefresh={indexRefresh}
             />
 
             <div className="flex-1 flex flex-col min-w-0">

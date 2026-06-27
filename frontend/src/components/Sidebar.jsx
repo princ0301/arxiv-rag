@@ -1,4 +1,47 @@
-export default function Sidebar({ history, activeId, onSelect, onNew, onIngest }) {
+import { useState, useEffect } from "react"
+import { fetchPapers } from "../api/client"
+
+function PapersPanel({ refresh }) {
+    const [papers, setPapers] = useState([])
+    const [open, setOpen] = useState(false)
+
+    useEffect(() => {
+        fetchPapers().then(setPapers).catch(() => {})
+    }, [refresh])
+
+    if (papers.length === 0) return null
+
+    return (
+        <div className="border-t border-white/5">
+            <button
+                onClick={() => setOpen((v) => !v)}
+                className="w-full flex items-center justify-between px-4 py-2.5 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+            >
+                <span className="font-mono">index ({papers.length})</span>
+                <span className="text-zinc-700">{open ? "▲" : "▼"}</span>
+            </button>
+
+            {open && (
+                <div className="max-h-48 overflow-y-auto px-3 pb-2 flex flex-col gap-1">
+                    {papers.map((p) => (
+                        <a
+                            key={p.doc_id}
+                            href={`https://arxiv.org/abs/${p.doc_id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block px-2 py-1.5 rounded text-xs text-zinc-600 hover:text-zinc-300 hover:bg-white/3 transition-all"
+                        >
+                            <span className="block truncate">{p.title}</span>
+                            <span className="text-zinc-700 font-mono">{p.date?.slice(0, 4)}</span>
+                        </a>
+                    ))}
+                </div>
+            )}
+        </div>
+    )
+}
+
+export default function Sidebar({ history, activeId, onSelect, onNew, onIngest, indexRefresh }) {
     return (
         <aside className="w-56 shrink-0 flex flex-col border-r border-white/5 bg-[#0e0e16]">
             <div className="px-4 py-4 border-b border-white/5">
@@ -33,6 +76,8 @@ export default function Sidebar({ history, activeId, onSelect, onNew, onIngest }
                     </button>
                 ))}
             </div>
+
+            <PapersPanel refresh={indexRefresh} />
 
             <div className="px-4 py-3 border-t border-white/5 flex flex-col gap-2">
                 <button

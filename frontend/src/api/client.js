@@ -1,4 +1,4 @@
-const BASE_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000"
+const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8001"
 
 export async function fetchStatus() {
     const res = await fetch(`${BASE_URL}/status/`)
@@ -75,11 +75,6 @@ export async function streamIngest(query, maxResults, chunkStrategy, onProgress,
 
                 try {
                     const event = JSON.parse(raw)
-                    if (event.error) {
-                        onError(event.message)
-                        return
-                    }
-
                     if (event.complete) {
                         onComplete(event.doc_count)
                     } else {
@@ -93,4 +88,10 @@ export async function streamIngest(query, maxResults, chunkStrategy, onProgress,
     } catch (err) {
         onError(err.message)
     }
+}
+
+export async function fetchPapers() {
+    const res = await fetch(`${BASE_URL}/papers/`)
+    if (!res.ok) throw new Error("Failed to fetch papers")
+    return res.json()
 }
