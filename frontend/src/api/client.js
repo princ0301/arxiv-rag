@@ -6,15 +6,42 @@ export async function fetchStatus() {
     return res.json()
 }
 
-export async function streamChat(query, onToken, onSources, onDone, onError) {
+export async function fetchConversations() {
+    const res = await fetch(`${BASE_URL}/conversations/`)
+    if (!res.ok) throw new Error("Failed to fetch conversations")
+    return res.json()
+}
+
+export async function fetchMessages(conversationId) {
+    const res = await fetch(`${BASE_URL}/conversations/${conversationId}/messages`)
+    if (!res.ok) throw new Error("Failed to fetch messages")
+    return res.json()
+}
+
+export async function deleteConversation(conversationId) {
+    const res = await fetch(`${BASE_URL}/conversations/${conversationId}`, { method: "DELETE" })
+    if (!res.ok) throw new Error("Failed to delete conversation")
+    return res.json()
+}
+
+export async function fetchPapers() {
+    const res = await fetch(`${BASE_URL}/papers/`)
+    if (!res.ok) throw new Error("Failed to fetch papers")
+    return res.json()
+}
+
+export async function streamChat(query, conversationId, onToken, onSources, onConversationId, onDone, onError) {
     try {
         const res = await fetch(`${BASE_URL}/chat/stream`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ query }),
+            body: JSON.stringify({ query, conversation_id: conversationId }),
         })
 
         if (!res.ok) throw new Error(`Server error: ${res.status}`)
+
+        const returnedConvId = res.headers.get("X-Conversation-Id")
+        if (returnedConvId) onConversationId(returnedConvId)
 
         const reader = res.body.getReader()
         const decoder = new TextDecoder()
@@ -38,49 +65,6 @@ export async function streamChat(query, onToken, onSources, onDone, onError) {
                     if (event.type === "token") onToken(event.value)
                     if (event.type === "sources") onSources(event.value)
                 } catch {
-                    // malformed chunk, skip
-                }
-            }
-        }
-    } catch (err) {
-        onError(err.message)
-    }
-}
-
-export async function streamIngest(query, maxResults, chunkStrategy, onProgress, onComplete, onError) {
-    try {
-        const res = await fetch(`${BASE_URL}/ingest/`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ query, max_results: maxResults, chunk_strategy: chunkStrategy }),
-        })
-
-        if (!res.ok) throw new Error(`Server error: ${res.status}`)
-
-        const reader = res.body.getReader()
-        const decoder = new TextDecoder()
-        let buffer = ""
-
-        while (true) {
-            const { done, value } = await reader.read()
-            if (done) break
-
-            buffer += decoder.decode(value, { stream: true })
-            const lines = buffer.split("\n")
-            buffer = lines.pop()
-
-            for (const line of lines) {
-                if (!line.startsWith("data: ")) continue
-                const raw = line.slice(6).trim()
-
-                try {
-                    const event = JSON.parse(raw)
-                    if (event.complete) {
-                        onComplete(event.doc_count)
-                    } else {
-                        onProgress(event.message, event.progress)
-                    }
-                } catch {
                     // skip
                 }
             }
@@ -90,18 +74,16 @@ export async function streamIngest(query, maxResults, chunkStrategy, onProgress,
     }
 }
 
-export async function fetchPapers() {
-    const res = await fetch(`${BASE_URL}/papers/`)
-    if (!res.ok) throw new Error("Failed to fetch papers")
-    return res.json()
+export async function streamIngest(query, maxResults, chunkStrategy, onProgress, onComplete, onError) {
+    return _stream(`${BASE_URL}/ingest/`, { query, max_results: maxResults, chunk_strategy: chunkStrategy }, onProgress, onComplete, onError)
 }
 
 export async function streamGenerate(nPerDoc, total, onProgress, onComplete, onError) {
-    return streamEval("/eval/generate", { n_per_doc: nPerDoc, total }, onProgress, onComplete, onError)
+    return _stream(`${BASE_URL}/eval/generate`, { n_per_doc: nPerDoc, total }, onProgress, onComplete, onError)
 }
 
 export async function streamRunEval(retrievalOnly, onProgress, onComplete, onError) {
-    return streamEval("/eval/run", { retrieval_only: retrievalOnly }, onProgress, onComplete, onError)
+    return _stream(`${BASE_URL}/eval/run`, { retrieval_only: retrievalOnly }, onProgress, onComplete, onError)
 }
 
 export async function fetchEvalResults() {
@@ -116,9 +98,9 @@ export async function fetchEvalDataset() {
     return res.json()
 }
 
-async function streamEval(path, body, onProgress, onComplete, onError) {
+async function _stream(url, body, onProgress, onComplete, onError) {
     try {
-        const res = await fetch(`${BASE_URL}${path}`, {
+        const res = await fetch(url, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),

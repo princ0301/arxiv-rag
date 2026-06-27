@@ -1,5 +1,6 @@
 from langchain_core.documents import Document
 from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
 
 
 def _format_context(documents: list[Document]) -> str:
@@ -39,8 +40,24 @@ def build_chain(retriever, reranker, llm, prompt):
     return chain, retrieve_and_rerank
 
 
-async def stream_answer(question: str, chain, retrieve_fn):
+async def stream_answer(question: str, chain, retrieve_fn, history: list[tuple] = None):
+    from langchain_core.messages import HumanMessage, AIMessage
+
     context, sources = retrieve_fn(question)
-    async for token in chain.astream({"context": context, "question": question}):
+
+    messages = []
+    if history:
+        for role, content in history[:-1]:
+            if role == "user":
+                messages.append(HumanMessage(content=content))
+            elif role == "assistant":
+                messages.append(AIMessage(content=content))
+
+    async for token in chain.astream({
+        "context": context,
+        "question": question,
+        "history": messages,
+    }):
         yield token, None
+
     yield None, sources

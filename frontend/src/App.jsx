@@ -9,8 +9,11 @@ import EvalPanel from "./components/EvalPanel"
 import { useChat } from "./hooks/useChat"
 
 export default function App() {
-    const { messages, sources, history, isLoading, status, setStatus, sendMessage, newChat } = useChat()
-    const [activeId, setActiveId] = useState(null)
+    const {
+        messages, sources, isLoading, status, setStatus,
+        conversationId, sendMessage, newChat, loadConversation,
+    } = useChat()
+
     const [showIngest, setShowIngest] = useState(false)
     const [showEval, setShowEval] = useState(false)
     const [indexRefresh, setIndexRefresh] = useState(0)
@@ -23,9 +26,8 @@ export default function App() {
     return (
         <div className="h-screen w-screen flex bg-[#0a0a0f] text-white overflow-hidden">
             <Sidebar
-                history={history}
-                activeId={activeId}
-                onSelect={setActiveId}
+                activeConversationId={conversationId}
+                onSelect={loadConversation}
                 onNew={newChat}
                 onIngest={() => setShowIngest(true)}
                 onEval={() => setShowEval(true)}
@@ -49,10 +51,7 @@ export default function App() {
                     onComplete={handleIngestComplete}
                 />
             )}
-
-            {showEval && (
-                <EvalPanel onClose={() => setShowEval(false)} />
-            )}
+            {showEval && <EvalPanel onClose={() => setShowEval(false)} />}
         </div>
     )
 }

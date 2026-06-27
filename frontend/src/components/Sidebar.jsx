@@ -1,12 +1,12 @@
-import { useState, useEffect } from "react"
-import { fetchPapers } from "../api/client"
+import { useState, useEffect, useCallback } from "react"
+import { fetchPapers, fetchConversations, deleteConversation } from "../api/client"
 
 function PapersPanel({ refresh }) {
     const [papers, setPapers] = useState([])
     const [open, setOpen] = useState(false)
 
     useEffect(() => {
-        fetchPapers().then(setPapers).catch(() => {})
+        fetchPapers().then(setPapers).catch(() => { })
     }, [refresh])
 
     if (papers.length === 0) return null
@@ -40,7 +40,59 @@ function PapersPanel({ refresh }) {
     )
 }
 
-export default function Sidebar({ history, activeId, onSelect, onNew, onIngest, onEval, indexRefresh }) {
+function ConversationItem({ conv, isActive, onSelect, onDelete }) {
+    const [hovering, setHovering] = useState(false)
+
+    return (
+        <div
+            className={`group relative flex items-center px-4 py-2.5 text-xs transition-colors cursor-pointer ${
+                isActive
+                    ? "bg-indigo-500/10 text-indigo-300"
+                    : "text-zinc-500 hover:text-zinc-300 hover:bg-white/3"
+            }`}
+            onMouseEnter={() => setHovering(true)}
+            onMouseLeave={() => setHovering(false)}
+            onClick={() => onSelect(conv.id)}
+        >
+            <div className="flex-1 min-w-0">
+                <span className="block truncate">{conv.title}</span>
+                <span className="block text-zinc-700 font-mono mt-0.5">
+                    {new Date(conv.updated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                </span>
+            </div>
+            {hovering && (
+                <button
+                    onClick={(e) => { e.stopPropagation(); onDelete(conv.id) }}
+                    className="shrink-0 ml-2 text-zinc-700 hover:text-red-400 transition-colors"
+                    title="Delete"
+                >
+                    ×
+                </button>
+            )}
+        </div>
+    )
+}
+
+export default function Sidebar({ activeConversationId, onSelect, onNew, onIngest, onEval, indexRefresh }) {
+    const [conversations, setConversations] = useState([])
+
+    const reload = useCallback(() => {
+        fetchConversations().then(setConversations).catch(() => { })
+    }, [])
+
+    useEffect(() => { reload() }, [activeConversationId])
+
+    useEffect(() => {
+        const id = setInterval(reload, 3000)
+        return () => clearInterval(id)
+    }, [reload])
+
+    async function handleDelete(convId) {
+        await deleteConversation(convId)
+        reload()
+        if (convId === activeConversationId) onNew()
+    }
+
     return (
         <aside className="w-56 shrink-0 flex flex-col border-r border-white/5 bg-[#0e0e16]">
             <div className="px-4 py-4 border-b border-white/5">
@@ -57,22 +109,17 @@ export default function Sidebar({ history, activeId, onSelect, onNew, onIngest, 
             </div>
 
             <div className="flex-1 overflow-y-auto py-2">
-                {history.length === 0 && (
+                {conversations.length === 0 && (
                     <p className="px-4 py-3 text-xs text-zinc-600">No conversations yet.</p>
                 )}
-                {history.map((item) => (
-                    <button
-                        key={item.id}
-                        onClick={() => onSelect(item.id)}
-                        className={`w-full text-left px-4 py-2.5 text-xs transition-colors truncate ${
-                            activeId === item.id
-                                ? "bg-indigo-500/10 text-indigo-300"
-                                : "text-zinc-500 hover:text-zinc-300 hover:bg-white/3"
-                        }`}
-                    >
-                        <span className="block truncate">{item.query}</span>
-                        <span className="block text-zinc-600 mt-0.5">{item.timestamp}</span>
-                    </button>
+                {conversations.map((conv) => (
+                    <ConversationItem
+                        key={conv.id}
+                        conv={conv}
+                        isActive={activeConversationId === conv.id}
+                        onSelect={onSelect}
+                        onDelete={handleDelete}
+                    />
                 ))}
             </div>
 

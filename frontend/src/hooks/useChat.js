@@ -1,14 +1,24 @@
 import { useState, useCallback, useEffect } from "react"
-import { streamChat, fetchStatus } from "../api/client"
+import { streamChat, fetchStatus, fetchMessages } from "../api/client"
 
 let msgId = 0
 const nextId = () => ++msgId
 
+function dbMessageToUi(msg) {
+    return {
+        id: nextId(),
+        role: msg.role,
+        text: msg.content,
+        sources: msg.sources || null,
+        isStreaming: false,
+    }
+}
+
 export function useChat() {
     const [messages, setMessages] = useState([])
     const [sources, setSources] = useState([])
-    const [history, setHistory] = useState([])
     const [isLoading, setIsLoading] = useState(false)
+    const [conversationId, setConversationId] = useState(null)
     const [status, setStatus] = useState({
         provider: "groq",
         model: "llama-3.1-70b-versatile",
@@ -18,9 +28,19 @@ export function useChat() {
     })
 
     useEffect(() => {
-        fetchStatus()
-            .then(setStatus)
-            .catch(() => {})
+        fetchStatus().then(setStatus).catch(() => { })
+    }, [])
+
+    const loadConversation = useCallback(async (convId) => {
+        try {
+            const msgs = await fetchMessages(convId)
+            setConversationId(convId)
+            setSources([])
+            const uiMsgs = msgs.map(dbMessageToUi)
+            setMessages(uiMsgs)
+            const lastWithSources = [...msgs].reverse().find(m => m.sources)
+            if (lastWithSources?.sources) setSources(lastWithSources.sources)
+        } catch { }
     }, [])
 
     const sendMessage = useCallback((query) => {
@@ -34,17 +54,9 @@ export function useChat() {
         setSources([])
         setIsLoading(true)
 
-        setHistory((prev) => [
-            ...prev,
-            {
-                id: userMsg.id,
-                query,
-                timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            },
-        ])
-
         streamChat(
             query,
+            conversationId,
             (token) => {
                 setMessages((prev) => {
                     const hasAssistant = prev.some((m) => m.id === assistantId)
@@ -59,6 +71,7 @@ export function useChat() {
                 })
             },
             (sources) => setSources(sources),
+            (newConvId) => setConversationId(newConvId),
             () => {
                 setMessages((prev) =>
                     prev.map((m) =>
@@ -76,13 +89,24 @@ export function useChat() {
                 setIsLoading(false)
             }
         )
-    }, [isLoading])
+    }, [isLoading, conversationId])
 
     const newChat = useCallback(() => {
         setMessages([])
         setSources([])
+        setConversationId(null)
         setIsLoading(false)
     }, [])
 
-    return { messages, sources, history, isLoading, status, setStatus, sendMessage, newChat }
+    return {
+        messages,
+        sources,
+        isLoading,
+        status,
+        setStatus,
+        conversationId,
+        sendMessage,
+        newChat,
+        loadConversation,
+    }
 }

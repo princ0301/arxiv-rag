@@ -8,6 +8,7 @@ Rules:
 - If the context does not contain enough information, say so clearly
 - Do not hallucinate or add information not present in the context
 - Use markdown formatting for clarity (bold key terms, bullet points for lists)
+- If the user refers to something from earlier in the conversation, use the chat history to understand what they mean
 
 Context:
 {context}
